@@ -138,7 +138,7 @@ fun HomeScreen(
         }
 
         // Deck Size
-        SectionLabel("3. DECK SIZE (48 LEGENDS)")
+        SectionLabel("3. DECK SIZE (60 LEGENDS)")
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -275,7 +275,7 @@ fun HomeScreen(
             Icon(Icons.Default.Style, contentDescription = null, tint = GoldAccent)
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "EXPLORE 48 CRICKET CARDS IN 3D (1970–2026)",
+                text = "EXPLORE 60 CRICKET CARDS IN 3D (1970–2026)",
                 color = GoldAccent,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.5.sp

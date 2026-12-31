@@ -2,10 +2,7 @@ package com.crickettrump.cards3d.ui.components
 
 import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,7 +12,6 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -57,22 +53,43 @@ fun TrumpCard3D(
 ) {
     val density = LocalDensity.current.density
 
+    var isDragging by remember { mutableStateOf(false) }
     var tiltX by remember { mutableFloatStateOf(0f) }
     var tiltY by remember { mutableFloatStateOf(0f) }
 
+    val infiniteTransition = rememberInfiniteTransition(label = "3dIdle")
+    val idleYaw by infiniteTransition.animateFloat(
+        initialValue = -3.8f,
+        targetValue = 3.8f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "idleYaw"
+    )
+    val idlePitch by infiniteTransition.animateFloat(
+        initialValue = -2.2f,
+        targetValue = 2.2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "idlePitch"
+    )
+
     val animTiltX by animateFloatAsState(
-        targetValue = tiltX,
+        targetValue = if (isDragging) tiltX else idlePitch,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "tiltX"
     )
     val animTiltY by animateFloatAsState(
-        targetValue = tiltY,
+        targetValue = if (isDragging) tiltY else idleYaw,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "tiltY"
     )
     val flipRotation by animateFloatAsState(
         targetValue = if (faceUp) 0f else 180f,
-        animationSpec = tween(durationMillis = 520),
+        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
         label = "flip"
     )
 
@@ -81,7 +98,7 @@ fun TrumpCard3D(
             CardHighlightState.WINNER -> WinEmerald
             CardHighlightState.LOSER -> LossRose
             CardHighlightState.TIE -> GoldAccent
-            CardHighlightState.NONE -> if (format == CricketFormat.WHITE_BALL) WhiteBallCyan.copy(alpha = 0.75f) else RedBallCrimson.copy(alpha = 0.85f)
+            CardHighlightState.NONE -> if (format == CricketFormat.WHITE_BALL) WhiteBallCyan.copy(alpha = 0.8f) else RedBallCrimson.copy(alpha = 0.85f)
         },
         label = "borderColor"
     )
@@ -92,18 +109,21 @@ fun TrumpCard3D(
         modifier = modifier
             .pointerInput(Unit) {
                 detectDragGestures(
+                    onDragStart = { isDragging = true },
                     onDragEnd = {
+                        isDragging = false
                         tiltX = 0f
                         tiltY = 0f
                     },
                     onDragCancel = {
+                        isDragging = false
                         tiltX = 0f
                         tiltY = 0f
                     },
                     onDrag = { change, dragAmount ->
                         change.consume()
-                        tiltY = (tiltY + dragAmount.x * 0.14f).coerceIn(-16f, 16f)
-                        tiltX = (tiltX - dragAmount.y * 0.14f).coerceIn(-14f, 14f)
+                        tiltY = (tiltY + dragAmount.x * 0.16f).coerceIn(-18f, 18f)
+                        tiltX = (tiltX - dragAmount.y * 0.16f).coerceIn(-15f, 15f)
                     }
                 )
             }
@@ -155,19 +175,19 @@ private fun CardFront(
     val sheenBrush = Brush.linearGradient(
         colors = listOf(
             Color.White.copy(alpha = 0.03f),
-            GoldAccent.copy(alpha = 0.11f),
-            formatAccent.copy(alpha = 0.08f),
+            GoldAccent.copy(alpha = 0.13f),
+            formatAccent.copy(alpha = 0.09f),
             Color.White.copy(alpha = 0.02f)
         ),
-        start = Offset(120f + tiltY * 18f, 0f),
-        end = Offset(420f + tiltY * 18f, 600f + tiltX * 18f)
+        start = Offset(100f + tiltY * 22f, 0f),
+        end = Offset(440f + tiltY * 22f, 640f + tiltX * 22f)
     )
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         color = CardSurface,
-        border = BorderStroke(2.dp, borderColor),
-        shadowElevation = 18.dp,
+        border = BorderStroke(2.2.dp, borderColor),
+        shadowElevation = 20.dp,
         modifier = Modifier.fillMaxSize()
     ) {
         Box(
@@ -187,8 +207,8 @@ private fun CardFront(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Top Header Bar
                 Row(
@@ -204,27 +224,28 @@ private fun CardFront(
                         Text(
                             text = formatBadgeText,
                             color = formatAccent,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 0.6.sp,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
                     Text(
                         text = "${cricketer.countryFlag()} ${cricketer.countryCode}",
                         color = GoldAccent,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
-                // Portrait + Player Identity Banner
+                // Flexible Portrait + Player Identity Banner (never clips stats!)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(126.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.5.dp, GoldAccent.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                        .weight(1f)
+                        .heightIn(min = 120.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(1.5.dp, GoldAccent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
                         .background(Color(0xFF0A1912))
                 ) {
                     if (portraitBitmap != null) {
@@ -242,29 +263,28 @@ private fun CardFront(
                             Text(
                                 text = cricketer.name.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString(""),
                                 color = GoldAccent,
-                                fontSize = 30.sp,
+                                fontSize = 34.sp,
                                 fontWeight = FontWeight.Black
                             )
                         }
                     }
 
-                    // Bottom gradient overlay for crisp name legibility
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.BottomCenter)
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))
+                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f))
                                 )
                             )
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Column {
                             Text(
                                 text = cricketer.name,
                                 color = Color.White,
-                                fontSize = 15.sp,
+                                fontSize = 17.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -272,7 +292,7 @@ private fun CardFront(
                             Text(
                                 text = "${cricketer.role} • ${cricketer.era}",
                                 color = GoldAccent,
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -281,56 +301,58 @@ private fun CardFront(
                     }
                 }
 
-                // 10 Career Stats Grid (2 columns x 5 rows)
-                val statRows = StatType.entries.chunked(2)
+                // 9 Career Stats in a clean 3x3 Grid (Mat, Runs, 100s, 50s, Wkts, Catches, S/R, Bat Avg, Bowl Avg)
+                val statRows = StatType.entries.chunked(3)
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    statRows.forEach { pair ->
+                    statRows.forEach { triple ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            pair.forEach { stat ->
+                            triple.forEach { stat ->
                                 val isSelected = selectedStat == stat
-                                val rowBg = when {
-                                    isSelected -> GoldAccent.copy(alpha = 0.25f)
-                                    isInteractive -> Color.White.copy(alpha = 0.06f)
+                                val cellBg = when {
+                                    isSelected -> GoldAccent.copy(alpha = 0.28f)
+                                    isInteractive -> Color.White.copy(alpha = 0.08f)
                                     else -> Color.White.copy(alpha = 0.04f)
                                 }
-                                val rowBorder = when {
+                                val cellBorder = when {
                                     isSelected -> GoldAccent
-                                    isInteractive -> GoldAccent.copy(alpha = 0.28f)
-                                    else -> Color.White.copy(alpha = 0.08f)
+                                    isInteractive -> GoldAccent.copy(alpha = 0.35f)
+                                    else -> Color.White.copy(alpha = 0.09f)
                                 }
 
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(rowBg)
-                                        .border(1.dp, rowBorder, RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(cellBg)
+                                        .border(1.2.dp, cellBorder, RoundedCornerShape(10.dp))
                                         .then(
                                             if (isInteractive && onStatSelected != null) {
                                                 Modifier.clickable { onStatSelected(stat) }
                                             } else Modifier
                                         )
-                                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .padding(horizontal = 6.dp, vertical = 7.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
                                         text = stat.shortLabel,
                                         color = if (isSelected) GoldAccent else TextMuted,
                                         fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
                                     )
                                     Text(
                                         text = cricketer.formattedStat(format, stat),
                                         color = if (isSelected) GoldAccent else TextPrimary,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.ExtraBold
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1
                                     )
                                 }
                             }
@@ -346,10 +368,10 @@ private fun CardFront(
 private fun CardBack(format: CricketFormat) {
     val accent = if (format == CricketFormat.WHITE_BALL) WhiteBallCyan else RedBallCrimson
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         color = Color(0xFF0A1D15),
-        border = BorderStroke(2.dp, GoldAccent.copy(alpha = 0.8f)),
-        shadowElevation = 18.dp,
+        border = BorderStroke(2.2.dp, GoldAccent.copy(alpha = 0.85f)),
+        shadowElevation = 20.dp,
         modifier = Modifier.fillMaxSize()
     ) {
         Box(
@@ -358,28 +380,28 @@ private fun CardBack(format: CricketFormat) {
                 .background(
                     Brush.radialGradient(
                         listOf(
-                            accent.copy(alpha = 0.22f),
+                            accent.copy(alpha = 0.25f),
                             Color(0xFF0A1E15),
                             Color(0xFF050D09)
                         )
                     )
                 )
-                .padding(16.dp),
+                .padding(18.dp),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .border(1.dp, GoldAccent.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                    .border(1.2.dp, GoldAccent.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(58.dp)
+                            .size(72.dp)
                             .clip(CircleShape)
                             .background(accent.copy(alpha = 0.18f))
                             .border(2.dp, GoldAccent, CircleShape),
@@ -387,22 +409,22 @@ private fun CardBack(format: CricketFormat) {
                     ) {
                         Text(
                             text = "\uD83C\uDFCF",
-                            fontSize = 28.sp
+                            fontSize = 34.sp
                         )
                     }
                     Text(
-                        text = "CRICKET TRUMP",
+                        text = "CRICKET TRUMP 3D",
                         color = GoldAccent,
-                        fontSize = 14.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 1.6.sp
                     )
                     Text(
                         text = if (format == CricketFormat.WHITE_BALL) "WHITE BALL EDITION" else "RED BALL TEST EDITION",
                         color = accent,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                        letterSpacing = 1.1.sp
                     )
                 }
             }

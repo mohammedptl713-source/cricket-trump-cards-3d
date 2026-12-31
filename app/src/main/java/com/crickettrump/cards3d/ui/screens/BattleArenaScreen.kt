@@ -1,6 +1,10 @@
 package com.crickettrump.cards3d.ui.screens
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -8,8 +12,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -42,24 +47,43 @@ fun BattleArenaScreen(
         state.currentTurn == TurnOwner.PLAYER_2 &&
         state.phase != RoundPhase.REVEALED
 
-    val bottomCard = if (isPassAndPlayP2Turn) state.player2Deck.firstOrNull() else state.player1Deck.firstOrNull()
-    val topCard = if (isPassAndPlayP2Turn) state.player1Deck.firstOrNull() else state.player2Deck.firstOrNull()
+    val myCard = if (isPassAndPlayP2Turn) state.player2Deck.firstOrNull() else state.player1Deck.firstOrNull()
+    val rivalCard = if (isPassAndPlayP2Turn) state.player1Deck.firstOrNull() else state.player2Deck.firstOrNull()
 
-    val bottomHighlight = when (state.roundOutcome) {
+    // Single-card reveal toggle: when revealed, default to showing Opponent's 3D card first,
+    // and let the user flip between Opponent Card and Your Card!
+    var showOpponentInReveal by remember(state.roundNumber, state.phase) {
+        mutableStateOf(state.phase == RoundPhase.REVEALED || state.phase == RoundPhase.OPPONENT_THINKING)
+    }
+
+    val showingOpponent = when (state.phase) {
+        RoundPhase.CHOOSE_STAT -> false
+        RoundPhase.OPPONENT_THINKING -> true
+        RoundPhase.REVEALED -> showOpponentInReveal
+        else -> false
+    }
+
+    val displayedCard = if (showingOpponent) rivalCard else myCard
+    val displayedFaceUp = when (state.phase) {
+        RoundPhase.OPPONENT_THINKING -> false
+        else -> true
+    }
+
+    val myHighlight = when (state.roundOutcome) {
         RoundOutcome.PLAYER_1_WIN -> if (isPassAndPlayP2Turn) CardHighlightState.LOSER else CardHighlightState.WINNER
         RoundOutcome.PLAYER_2_WIN -> if (isPassAndPlayP2Turn) CardHighlightState.WINNER else CardHighlightState.LOSER
         RoundOutcome.TIE -> CardHighlightState.TIE
         null -> CardHighlightState.NONE
     }
-    val topHighlight = when (state.roundOutcome) {
+    val rivalHighlight = when (state.roundOutcome) {
         RoundOutcome.PLAYER_1_WIN -> if (isPassAndPlayP2Turn) CardHighlightState.WINNER else CardHighlightState.LOSER
         RoundOutcome.PLAYER_2_WIN -> if (isPassAndPlayP2Turn) CardHighlightState.LOSER else CardHighlightState.WINNER
         RoundOutcome.TIE -> CardHighlightState.TIE
         null -> CardHighlightState.NONE
     }
 
-    val topFaceUp = state.phase == RoundPhase.REVEALED
     val bottomInteractive = state.phase == RoundPhase.CHOOSE_STAT &&
+        !showingOpponent &&
         (state.mode != GameMode.ONLINE || state.currentTurn == TurnOwner.PLAYER_1)
 
     Box(
@@ -76,8 +100,8 @@ fun BattleArenaScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Top Scoreboard HUD
             Row(
@@ -127,30 +151,112 @@ fun BattleArenaScreen(
                 )
             }
 
-            // Opponent 3D Card (Top)
-            if (topCard != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(0.42f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    TrumpCard3D(
-                        cricketer = topCard,
-                        portraitBitmap = getPortrait(topCard.portrait),
-                        format = state.format,
-                        faceUp = topFaceUp,
-                        isInteractive = false,
-                        selectedStat = state.selectedStat,
-                        highlightState = topHighlight,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .widthIn(max = 285.dp)
-                    )
+            // Card Owner Indicator + Toggle during Reveal (One Card at a Time!)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val cardOwnerLabel = when {
+                    state.phase == RoundPhase.OPPONENT_THINKING -> "${state.player2Name.uppercase()}'S CARD (FACE DOWN)"
+                    showingOpponent -> "${state.player2Name.uppercase()}'S CARD REVEALED"
+                    else -> "${if (isPassAndPlayP2Turn) state.player2Name else state.player1Name}'S 3D CARD"
+                }
+                Text(
+                    text = cardOwnerLabel,
+                    color = if (showingOpponent) RedBallCrimson else WhiteBallCyan,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.8.sp
+                )
+
+                if (state.phase == RoundPhase.REVEALED) {
+                    OutlinedButton(
+                        onClick = { showOpponentInReveal = !showOpponentInReveal },
+                        border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.6f)),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(30.dp)
+                    ) {
+                        Icon(Icons.Default.Flip, contentDescription = null, tint = GoldAccent, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = if (showOpponentInReveal) "VIEW YOUR CARD" else "VIEW OPPONENT",
+                            color = GoldAccent,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 
-            // Center Status & Next Round Bar
+            // Single Full-Size 3D Animated Card Stage (Zero Clipping!)
+            if (displayedCard != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AnimatedContent(
+                        targetState = Pair(displayedCard.id, showingOpponent),
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "singleCardStage"
+                    ) { _ ->
+                        TrumpCard3D(
+                            cricketer = displayedCard,
+                            portraitBitmap = getPortrait(displayedCard.portrait),
+                            format = state.format,
+                            faceUp = displayedFaceUp,
+                            isInteractive = bottomInteractive,
+                            selectedStat = state.selectedStat,
+                            highlightState = if (showingOpponent) rivalHighlight else myHighlight,
+                            onStatSelected = onStatChosen,
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .widthIn(max = 350.dp)
+                        )
+                    }
+                }
+            }
+
+            // Side-by-Side Comparison Strip during Reveal
+            if (state.phase == RoundPhase.REVEALED && state.selectedStat != null && myCard != null && rivalCard != null) {
+                val stat = state.selectedStat
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF0E261C),
+                    border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(myCard.name, color = WhiteBallCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "${stat.shortLabel}: ${myCard.formattedStat(state.format, stat)}",
+                                color = TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                        Text("VS", color = GoldAccent, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                            Text(rivalCard.name, color = RedBallCrimson, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "${stat.shortLabel}: ${rivalCard.formattedStat(state.format, stat)}",
+                                color = TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Bottom Result & Next Round Bar
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = CardSurface,
@@ -158,14 +264,14 @@ fun BattleArenaScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = state.roundMessage,
                         color = TextPrimary,
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
@@ -177,35 +283,11 @@ fun BattleArenaScreen(
                                 containerColor = GoldAccent,
                                 contentColor = Color(0xFF1A1200)
                             ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                         ) {
-                            Text("NEXT", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                            Text("NEXT CARD", fontWeight = FontWeight.Black, fontSize = 12.sp)
                         }
                     }
-                }
-            }
-
-            // Active Player 3D Card (Bottom)
-            if (bottomCard != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(0.54f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    TrumpCard3D(
-                        cricketer = bottomCard,
-                        portraitBitmap = getPortrait(bottomCard.portrait),
-                        format = state.format,
-                        faceUp = true,
-                        isInteractive = bottomInteractive,
-                        selectedStat = state.selectedStat,
-                        highlightState = bottomHighlight,
-                        onStatSelected = onStatChosen,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .widthIn(max = 320.dp)
-                    )
                 }
             }
         }

@@ -23,7 +23,7 @@ enum class AiDifficulty(val title: String) {
 enum class DeckSize(val cardsPerPlayer: Int, val label: String) {
     QUICK_10(10, "Quick (10 Cards)"),
     CLASSIC_16(16, "Classic (16 Cards)"),
-    FULL_24(24, "Full Legend (24 Cards)")
+    FULL_30(30, "Full Legend (30 Cards)")
 }
 
 enum class StatType(
@@ -37,7 +37,6 @@ enum class StatType(
     FIFTIES("50s", "50s", true),
     WICKETS("Wickets", "WKTS", true),
     CATCHES("Catches", "CAT", true),
-    AGE("Age", "AGE", true),
     STRIKE_RATE("Strike Rate", "S/R", false),
     BATTING_AVG("Batting Avg", "BAT AVG", false),
     BOWLING_AVG("Bowling Avg", "BOWL AVG", false)
@@ -83,7 +82,6 @@ data class Cricketer(
             StatType.FIFTIES -> s.fifties.toDouble()
             StatType.WICKETS -> s.wickets.toDouble()
             StatType.CATCHES -> s.catches.toDouble()
-            StatType.AGE -> age.toDouble()
             StatType.STRIKE_RATE -> s.strikeRate
             StatType.BATTING_AVG -> s.battingAvg
             StatType.BOWLING_AVG -> s.bowlingAvg
