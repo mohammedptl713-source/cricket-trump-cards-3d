@@ -11,14 +11,14 @@ class CricketerRepository(private val context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
     private val bitmapCache = ConcurrentHashMap<String, Bitmap>()
 
-    private val allCricketers: List<Cricketer> by lazy {
+    private val cachedCricketers: List<Cricketer> by lazy {
         val raw = context.assets.open("cricketers.json").bufferedReader().use { it.readText() }
         json.decodeFromString<List<Cricketer>>(raw)
     }
 
-    fun getAllCricketers(): List<Cricketer> = allCricketers
+    fun getAllCricketers(): List<Cricketer> = cachedCricketers
 
-    fun getById(id: String): Cricketer? = allCricketers.find { it.id == id }
+    fun getById(id: String): Cricketer? = cachedCricketers.find { it.id == id }
 
     fun loadPortraitBitmap(portraitFile: String): Bitmap? {
         bitmapCache[portraitFile]?.let { return it }
